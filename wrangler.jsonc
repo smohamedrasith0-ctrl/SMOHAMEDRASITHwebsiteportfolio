@@ -15,11 +15,5 @@
       "database_name": "devport-db",
       "database_id": "218df629-7890-4045-b666-c5551a37a0bc"
     }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "MEDIA_BUCKET",
-      "bucket_name": "devport-media"
-    }
   ]
 }
