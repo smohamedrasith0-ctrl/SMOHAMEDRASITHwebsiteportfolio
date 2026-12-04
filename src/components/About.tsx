@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Award, Users, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { WebsiteSettings } from '../types';
 
 interface AboutProps {
@@ -20,15 +20,6 @@ export const About: React.FC<AboutProps> = ({ settings }) => {
                 alt="Developer Profile"
                 className="w-full aspect-[4/5] object-cover rounded-2xl"
               />
-              <div className="absolute bottom-8 left-8 right-8 bg-slate-900/95 backdrop-blur-md border border-slate-800 p-4 rounded-2xl shadow-xl flex items-center space-x-4">
-                <div className="p-3 rounded-xl bg-blue-600/10 text-blue-400">
-                  <Award className="w-8 h-8" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-white text-base">Certified Full-Stack Engineer</h4>
-                  <p className="text-xs text-slate-400">React, Node.js & Cloud Architecture Expert</p>
-                </div>
-              </div>
             </div>
           </div>
 
