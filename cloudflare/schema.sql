@@ -1,0 +1,90 @@
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS projects (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL,
+  description TEXT NOT NULL,
+  imageUrl TEXT NOT NULL DEFAULT '',
+  projectUrl TEXT DEFAULT '',
+  completionDate TEXT DEFAULT '',
+  orderIndex INTEGER NOT NULL DEFAULT 1,
+  published INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS videos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  videoUrl TEXT NOT NULL,
+  thumbnailUrl TEXT DEFAULT '',
+  orderIndex INTEGER NOT NULL DEFAULT 1,
+  published INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS enquiries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT DEFAULT '',
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS services (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  icon TEXT NOT NULL DEFAULT 'Code',
+  orderIndex INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS testimonials (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  clientName TEXT NOT NULL,
+  clientRole TEXT NOT NULL,
+  clientCompany TEXT NOT NULL,
+  content TEXT NOT NULL,
+  avatarUrl TEXT DEFAULT '',
+  rating INTEGER NOT NULL DEFAULT 5,
+  orderIndex INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS social_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  platform TEXT NOT NULL,
+  url TEXT NOT NULL,
+  icon TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS skills (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  level INTEGER NOT NULL DEFAULT 90,
+  icon TEXT NOT NULL DEFAULT 'Code',
+  orderIndex INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS admins (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL UNIQUE,
+  passwordHash TEXT NOT NULL,
+  fullName TEXT NOT NULL DEFAULT 'Alex Morgan',
+  email TEXT NOT NULL DEFAULT 'contact@alexdev.pro',
+  avatarUrl TEXT NOT NULL DEFAULT 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400'
+);
+
+CREATE TABLE IF NOT EXISTS media_files (
+  key TEXT PRIMARY KEY,
+  contentType TEXT NOT NULL,
+  data BLOB NOT NULL,
+  created_at TEXT NOT NULL
+);

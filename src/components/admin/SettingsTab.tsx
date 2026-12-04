@@ -1,0 +1,297 @@
+import React, { useState, useEffect } from 'react';
+import { ShieldCheck, Save, CheckCircle2, Globe, Upload, Eye, EyeOff } from 'lucide-react';
+import { WebsiteSettings } from '../../types';
+import { adminFetch } from '../../utils/adminAuth';
+
+interface SettingsTabProps {
+  onProfileUpdated?: (admin: any) => void;
+}
+
+export const SettingsTab: React.FC<SettingsTabProps> = ({ onProfileUpdated }) => {
+  const [settings, setSettings] = useState<WebsiteSettings>({} as WebsiteSettings);
+  const [profile, setProfile] = useState({
+    username: 'admin',
+    password: '',
+    confirmPassword: '',
+    fullName: 'Alex Morgan',
+    email: 'contact@alexdev.pro',
+    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400'
+  });
+  const [showPassword, setShowPassword] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const [resSettings, resProfile] = await Promise.all([
+        adminFetch('/api/admin/settings').then(r => r.json()),
+        adminFetch('/api/admin/profile').then(r => r.json())
+      ]);
+      if (resSettings.success) {
+        setSettings(resSettings.settings);
+      }
+      if (resProfile.success && resProfile.admin) {
+        setProfile(prev => ({
+          ...prev,
+          username: resProfile.admin.username || 'admin',
+          fullName: resProfile.admin.fullName || '',
+          email: resProfile.admin.email || '',
+          avatarUrl: resProfile.admin.avatarUrl || prev.avatarUrl
+        }));
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingAvatar(true);
+    setErrorMsg('');
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await adminFetch('/api/admin/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileData: reader.result, filename: file.name })
+        });
+        const data = await res.json();
+        if (data.success) {
+          setProfile(prev => ({ ...prev, avatarUrl: data.url }));
+        } else {
+          setErrorMsg(data.error || 'Failed to upload profile photo.');
+        }
+      } catch (err) {
+        setErrorMsg('Error uploading profile photo.');
+      } finally {
+        setUploadingAvatar(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccess(false);
+
+    if (profile.password && profile.password !== profile.confirmPassword) {
+      setErrorMsg('Passwords do not match. Please re-enter carefully.');
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const [resSettings, resProfile] = await Promise.all([
+        adminFetch('/api/admin/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(settings)
+        }).then(r => r.json()),
+        adminFetch('/api/admin/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: profile.username,
+            password: profile.password,
+            fullName: profile.fullName,
+            email: profile.email,
+            avatarUrl: profile.avatarUrl
+          })
+        }).then(r => r.json())
+      ]);
+
+      if (!resSettings.success || !resProfile.success) {
+        setErrorMsg(resProfile.error || resSettings.error || 'Failed to update settings.');
+        return;
+      }
+
+      if (resProfile.admin) {
+        onProfileUpdated?.(resProfile.admin);
+      }
+
+      setProfile(prev => ({ ...prev, password: '', confirmPassword: '' }));
+      setSuccess(true);
+      setTimeout(() => setSuccess(false), 3000);
+    } catch (err) {
+      setErrorMsg('Error saving settings.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-200">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 className="text-xl font-bold text-white">Admin Security & SEO Settings</h3>
+          <p className="text-xs text-slate-400">Create or update your admin login password, upload your profile photo, and configure SEO settings.</p>
+        </div>
+        {success && (
+          <div className="flex items-center space-x-2 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
+            <CheckCircle2 className="w-4 h-4" />
+            <span>Security & Settings Saved!</span>
+          </div>
+        )}
+        {errorMsg && (
+          <div className="px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-semibold">
+            {errorMsg}
+          </div>
+        )}
+      </div>
+
+      <form onSubmit={handleSave} className="space-y-8">
+        {/* Admin Account Credentials */}
+        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 space-y-6 shadow-xl">
+          <div className="flex items-center space-x-3 border-b border-slate-800 pb-4">
+            <ShieldCheck className="w-6 h-6 text-blue-400" />
+            <h4 className="text-lg font-bold text-white">Administrator Password & Profile</h4>
+          </div>
+
+          {/* Admin Profile Photo Upload */}
+          <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider block">Admin Profile Photo</label>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+              {profile.avatarUrl && (
+                <img
+                  src={profile.avatarUrl}
+                  alt="Admin Profile"
+                  className="w-16 h-16 rounded-full object-cover border border-slate-700 shrink-0"
+                />
+              )}
+              <div className="flex-1 w-full flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={profile.avatarUrl}
+                  onChange={(e) => setProfile({ ...profile, avatarUrl: e.target.value })}
+                  placeholder="Paste profile photo URL or upload..."
+                  className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+                />
+                <label className="cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 shrink-0">
+                  <Upload className="w-4 h-4 text-cyan-400" />
+                  <span>{uploadingAvatar ? 'Uploading...' : 'Upload Photo'}</span>
+                  <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-3 gap-6">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Admin Username</label>
+              <input
+                type="text"
+                required
+                value={profile.username}
+                onChange={(e) => setProfile({ ...profile, username: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">New Password</label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={profile.password}
+                  onChange={(e) => setProfile({ ...profile, password: e.target.value })}
+                  placeholder="Create or change password"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-4 pr-10 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Confirm New Password</label>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={profile.confirmPassword}
+                onChange={(e) => setProfile({ ...profile, confirmPassword: e.target.value })}
+                placeholder="Re-enter password"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-6">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Full Name</label>
+              <input
+                type="text"
+                value={profile.fullName}
+                onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Admin Email</label>
+              <input
+                type="email"
+                value={profile.email}
+                onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* SEO Settings */}
+        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 space-y-6 shadow-xl">
+          <div className="flex items-center space-x-3 border-b border-slate-800 pb-4">
+            <Globe className="w-6 h-6 text-cyan-400" />
+            <h4 className="text-lg font-bold text-white">Website SEO Settings</h4>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">SEO Meta Title</label>
+            <input
+              type="text"
+              value={settings.seoTitle || ''}
+              onChange={(e) => setSettings({ ...settings, seoTitle: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">SEO Meta Description</label>
+            <textarea
+              rows={3}
+              value={settings.seoDescription || ''}
+              onChange={(e) => setSettings({ ...settings, seoDescription: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500 resize-none"
+            ></textarea>
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={saving || uploadingAvatar}
+            className="flex items-center space-x-2 bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-semibold px-8 py-4 rounded-2xl shadow-xl shadow-blue-600/25 transition-all text-sm disabled:opacity-50"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? 'Updating Settings...' : 'Save Security & SEO Settings'}</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
