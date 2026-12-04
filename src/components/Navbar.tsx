@@ -1,15 +1,14 @@
 import React, { useState } from 'react';
-import { Code2, MessageSquare, ShieldCheck, Menu, X, ArrowRight } from 'lucide-react';
+import { Code2, MessageSquare, Menu, X } from 'lucide-react';
 import { WebsiteSettings } from '../types';
 
 interface NavbarProps {
   settings: WebsiteSettings;
-  onOpenAdmin: () => void;
   whatsappNumber: string;
   hasVideos?: boolean;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ settings, onOpenAdmin, whatsappNumber, hasVideos }) => {
+export const Navbar: React.FC<NavbarProps> = ({ settings, whatsappNumber, hasVideos }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleWhatsAppClick = () => {
@@ -93,25 +92,10 @@ export const Navbar: React.FC<NavbarProps> = ({ settings, onOpenAdmin, whatsappN
             <MessageSquare className="w-4 h-4 text-emerald-400" />
             <span>WhatsApp</span>
           </button>
-
-          <button
-            onClick={onOpenAdmin}
-            className="flex items-center space-x-2 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-200 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-300 shadow-sm"
-          >
-            <ShieldCheck className="w-4 h-4 text-cyan-400" />
-            <span>Admin Dashboard</span>
-          </button>
         </div>
 
         {/* Mobile menu button */}
         <div className="flex md:hidden items-center space-x-3">
-          <button
-            onClick={onOpenAdmin}
-            className="p-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200"
-            title="Admin Dashboard"
-          >
-            <ShieldCheck className="w-5 h-5 text-cyan-400" />
-          </button>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200"

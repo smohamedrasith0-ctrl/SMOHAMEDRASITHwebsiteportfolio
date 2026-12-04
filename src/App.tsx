@@ -80,14 +80,6 @@ export default function App() {
     }
   };
 
-  const handleOpenAdmin = () => {
-    if (isAdminLoggedIn && getAdminToken()) {
-      setShowAdminDashboard(true);
-    } else {
-      setShowLoginModal(true);
-    }
-  };
-
   const handleAdminLoginSuccess = (token: string, user: any) => {
     setAdminToken(token);
     setIsAdminLoggedIn(true);
@@ -123,6 +115,9 @@ export default function App() {
         onLogout={handleLogout}
         onClose={() => {
           setShowAdminDashboard(false);
+          if (window.location.pathname === '/admin') {
+            window.history.replaceState(null, '', '/');
+          }
           fetchPublicData();
         }}
       />
@@ -135,7 +130,6 @@ export default function App() {
         settings={settings}
         whatsappNumber={settings.whatsappNumber || '+15550192834'}
         hasVideos={videos.length > 0}
-        onOpenAdmin={handleOpenAdmin}
       />
 
       <main>
@@ -153,7 +147,6 @@ export default function App() {
       <Footer
         settings={settings}
         socialLinks={socialLinks}
-        onOpenAdmin={handleOpenAdmin}
       />
 
       <WhatsAppWidget
@@ -165,7 +158,12 @@ export default function App() {
       {showLoginModal && (
         <AdminLogin
           onLoginSuccess={handleAdminLoginSuccess}
-          onClose={() => setShowLoginModal(false)}
+          onClose={() => {
+            setShowLoginModal(false);
+            if (window.location.pathname === '/admin') {
+              window.history.replaceState(null, '', '/');
+            }
+          }}
         />
       )}
     </div>

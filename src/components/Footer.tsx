@@ -1,19 +1,18 @@
 import React from 'react';
-import { Code2, Heart, ShieldCheck } from 'lucide-react';
+import { Code2, Heart } from 'lucide-react';
 import { WebsiteSettings, SocialLink } from '../types';
 import { getSafeHref } from '../utils/safeUrl';
 
 interface FooterProps {
   settings: WebsiteSettings;
   socialLinks: SocialLink[];
-  onOpenAdmin: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ settings, socialLinks, onOpenAdmin }) => {
+export const Footer: React.FC<FooterProps> = ({ settings, socialLinks }) => {
   return (
     <footer className="bg-slate-950 border-t border-slate-900 text-slate-400 py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-12 mb-12">
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-12 mb-12">
           {/* Brand */}
           <div className="space-y-4">
             <div className="flex items-center space-x-3">
@@ -76,21 +75,6 @@ export const Footer: React.FC<FooterProps> = ({ settings, socialLinks, onOpenAdm
                 );
               })}
             </div>
-          </div>
-
-          {/* Admin Access */}
-          <div className="space-y-4">
-            <h4 className="font-bold text-white text-sm uppercase tracking-wider">Secure Portal</h4>
-            <p className="text-xs text-slate-500">
-              Authorized administrator access to manage projects, enquiries, and site settings.
-            </p>
-            <button
-              onClick={onOpenAdmin}
-              className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors"
-            >
-              <ShieldCheck className="w-4 h-4 text-cyan-400" />
-              <span>Admin Login</span>
-            </button>
           </div>
         </div>
 
