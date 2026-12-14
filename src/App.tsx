@@ -12,8 +12,10 @@ import { Footer } from './components/Footer';
 import { WhatsAppWidget } from './components/WhatsAppWidget';
 import { AdminLogin } from './components/AdminLogin';
 import { AdminDashboard } from './components/AdminDashboard';
+import { PortfolioLock } from './components/PortfolioLock';
 import { WebsiteSettings, Project, VideoItem, Service, Testimonial, SocialLink, Skill } from './types';
 import { clearAdminToken, getAdminToken, setAdminToken, setUnauthorizedHandler } from './utils/adminAuth';
+import { getPortfolioToken, setPortfolioToken } from './utils/portfolioAuth';
 
 export default function App() {
   const [settings, setSettings] = useState<WebsiteSettings>({} as WebsiteSettings);
@@ -23,6 +25,7 @@ export default function App() {
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
+  const [portfolioUnlocked, setPortfolioUnlocked] = useState(true);
   const [loading, setLoading] = useState(true);
 
   // Admin state
@@ -54,12 +57,18 @@ export default function App() {
     return () => setUnauthorizedHandler(null);
   }, []);
 
-  const fetchPublicData = async () => {
+  const fetchPublicData = async (overridePortfolioToken?: string) => {
     try {
-      const res = await fetch('/api/public/data');
+      const headers: Record<string, string> = {};
+      const pToken = overridePortfolioToken ?? getPortfolioToken();
+      if (pToken) {
+        headers['X-Portfolio-Token'] = pToken;
+      }
+      const res = await fetch('/api/public/data', { headers });
       const data = await res.json();
       if (data.success) {
         setSettings(data.settings);
+        setPortfolioUnlocked(data.portfolioUnlocked !== false);
         setProjects(data.projects || []);
         setVideos(data.videos || []);
         setServices(data.services || []);
@@ -124,6 +133,30 @@ export default function App() {
     );
   }
 
+  const handlePortfolioUnlocked = (token: string) => {
+    setPortfolioToken(token);
+    fetchPublicData(token);
+  };
+
+  if (settings.portfolioPasswordEnabled === 'true' && !portfolioUnlocked && settings.portfolioLockScope === 'site') {
+    return (
+      <>
+        <PortfolioLock mode="site" settings={settings} onUnlocked={handlePortfolioUnlocked} />
+        {showLoginModal && (
+          <AdminLogin
+            onLoginSuccess={handleAdminLoginSuccess}
+            onClose={() => {
+              setShowLoginModal(false);
+              if (window.location.pathname === '/admin') {
+                window.history.replaceState(null, '', '/');
+              }
+            }}
+          />
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
       <Navbar
@@ -135,7 +168,14 @@ export default function App() {
       <main>
         <Hero settings={settings} whatsappNumber={settings.whatsappNumber || '+15550192834'} />
 
-        {settings.sectionPortfolio !== 'false' && <Portfolio projects={projects} />}
+        {settings.sectionPortfolio !== 'false' && (
+          <Portfolio
+            projects={projects}
+            settings={settings}
+            locked={settings.portfolioPasswordEnabled === 'true' && !portfolioUnlocked}
+            onUnlocked={handlePortfolioUnlocked}
+          />
+        )}
         {settings.sectionVideos !== 'false' && <Videos videos={videos} />}
         {settings.sectionServices !== 'false' && <Services services={services} />}
         {settings.sectionAbout !== 'false' && <About settings={settings} />}

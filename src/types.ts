@@ -92,5 +92,8 @@ export interface WebsiteSettings {
   sectionSkills: string;
   sectionTestimonials: string;
   sectionContact: string;
+  portfolioPasswordEnabled: string;
+  portfolioLockScope: string;
+  portfolioPasswordConfigured: string;
   [key: string]: string;
 }

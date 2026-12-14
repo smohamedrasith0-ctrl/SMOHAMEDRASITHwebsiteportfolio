@@ -22,6 +22,8 @@ export const defaultSettings: Record<string, string> = {
   sectionSkills: 'true',
   sectionTestimonials: 'true',
   sectionContact: 'true',
+  portfolioPasswordEnabled: 'true',
+  portfolioLockScope: 'portfolio',
 };
 
 export const defaultProjects = [

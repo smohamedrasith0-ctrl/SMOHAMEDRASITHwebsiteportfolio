@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { Search, ArrowRight, Layers, Sparkles } from 'lucide-react';
-import { Project } from '../types';
+import { Project, WebsiteSettings } from '../types';
 import { ProjectModal } from './ProjectModal';
+import { PortfolioLock } from './PortfolioLock';
 
 interface PortfolioProps {
   projects: Project[];
+  settings?: WebsiteSettings;
+  locked?: boolean;
+  onUnlocked?: (token: string) => void;
 }
 
 const CATEGORIES = [
@@ -19,10 +23,30 @@ const CATEGORIES = [
   'Custom Websites'
 ];
 
-export const Portfolio: React.FC<PortfolioProps> = ({ projects }) => {
+export const Portfolio: React.FC<PortfolioProps> = ({ projects, settings, locked, onUnlocked }) => {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeProject, setActiveProject] = useState<Project | null>(null);
+
+  if (locked && settings && onUnlocked) {
+    return (
+      <section id="portfolio" className="py-24 bg-slate-900 text-slate-100 relative">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-3xl mx-auto space-y-4 mb-12">
+            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-semibold uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Private Showcase</span>
+            </div>
+            <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight">
+              Explore My Recent Website Projects
+            </h2>
+          </div>
+
+          <PortfolioLock mode="section" settings={settings} onUnlocked={onUnlocked} />
+        </div>
+      </section>
+    );
+  }
 
   const filteredProjects = projects.filter((project) => {
     const matchesCategory = selectedCategory === 'All' || project.category === selectedCategory;

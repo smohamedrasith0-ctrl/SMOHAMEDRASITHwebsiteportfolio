@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Save, CheckCircle2, Globe, Upload, Eye, EyeOff } from 'lucide-react';
+import { ShieldCheck, Save, CheckCircle2, Globe, Upload, Eye, EyeOff, Lock, Trash2 } from 'lucide-react';
 import { WebsiteSettings } from '../../types';
 import { adminFetch } from '../../utils/adminAuth';
 
@@ -17,6 +17,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ onProfileUpdated }) =>
     email: 'contact@alexdev.pro',
     avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400'
   });
+  const [portfolioPassword, setPortfolioPassword] = useState('');
+  const [confirmPortfolioPassword, setConfirmPortfolioPassword] = useState('');
+  const [showPortfolioPassword, setShowPortfolioPassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -85,18 +88,33 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ onProfileUpdated }) =>
     setSuccess(false);
 
     if (profile.password && profile.password !== profile.confirmPassword) {
-      setErrorMsg('Passwords do not match. Please re-enter carefully.');
+      setErrorMsg('Admin passwords do not match. Please re-enter carefully.');
+      return;
+    }
+
+    if (portfolioPassword && portfolioPassword !== confirmPortfolioPassword) {
+      setErrorMsg('Portfolio viewing passwords do not match. Please re-enter carefully.');
+      return;
+    }
+
+    if (portfolioPassword && portfolioPassword.length < 4) {
+      setErrorMsg('Portfolio viewing password must be at least 4 characters.');
       return;
     }
 
     setSaving(true);
 
     try {
+      const settingsPayload: Record<string, unknown> = { ...settings };
+      if (portfolioPassword) {
+        settingsPayload.newPortfolioPassword = portfolioPassword;
+      }
+
       const [resSettings, resProfile] = await Promise.all([
         adminFetch('/api/admin/settings', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(settings)
+          body: JSON.stringify(settingsPayload)
         }).then(r => r.json()),
         adminFetch('/api/admin/profile', {
           method: 'PUT',
@@ -116,17 +134,42 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ onProfileUpdated }) =>
         return;
       }
 
+      if (resSettings.settings) {
+        setSettings(resSettings.settings);
+      }
       if (resProfile.admin) {
         onProfileUpdated?.(resProfile.admin);
       }
 
       setProfile(prev => ({ ...prev, password: '', confirmPassword: '' }));
+      setPortfolioPassword('');
+      setConfirmPortfolioPassword('');
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
       setErrorMsg('Error saving settings.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleClearPortfolioPassword = async () => {
+    setErrorMsg('');
+    try {
+      const res = await adminFetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clearPortfolioPassword: true, portfolioPasswordEnabled: 'false' })
+      }).then(r => r.json());
+      if (res.success && res.settings) {
+        setSettings(res.settings);
+        setPortfolioPassword('');
+        setConfirmPortfolioPassword('');
+        setSuccess(true);
+        setTimeout(() => setSuccess(false), 3000);
+      }
+    } catch {
+      setErrorMsg('Failed to remove portfolio password.');
     }
   };
 
@@ -247,6 +290,102 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ onProfileUpdated }) =>
                 type="email"
                 value={profile.email}
                 onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Portfolio Visitor Password Lock */}
+        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 space-y-6 shadow-xl">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+            <div className="flex items-center space-x-3">
+              <Lock className="w-6 h-6 text-emerald-400" />
+              <div>
+                <h4 className="text-lg font-bold text-white">Portfolio Viewing Password</h4>
+                <p className="text-xs text-slate-400">Require visitors to enter a password before seeing your portfolio.</p>
+              </div>
+            </div>
+
+            <label className="inline-flex items-center cursor-pointer space-x-3">
+              <span className="text-xs font-semibold text-slate-300">
+                {settings.portfolioPasswordEnabled === 'true' ? 'Password Lock Enabled' : 'Public (Unlocked)'}
+              </span>
+              <span className="relative inline-flex items-center">
+                <input
+                  type="checkbox"
+                  checked={settings.portfolioPasswordEnabled === 'true'}
+                  onChange={(e) => setSettings({ ...settings, portfolioPasswordEnabled: e.target.checked ? 'true' : 'false' })}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-slate-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+              </span>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950 border border-slate-800 rounded-2xl px-4 py-3 text-xs">
+            <span className="text-slate-300">
+              Password Status:{' '}
+              {settings.portfolioPasswordConfigured === 'true' ? (
+                <span className="text-emerald-400 font-semibold">Password Configured</span>
+              ) : (
+                <span className="text-amber-400 font-semibold">Not Set Yet — Enter a password below and save</span>
+              )}
+            </span>
+            {settings.portfolioPasswordConfigured === 'true' && (
+              <button
+                type="button"
+                onClick={handleClearPortfolioPassword}
+                className="inline-flex items-center space-x-1.5 text-red-400 hover:text-red-300 font-semibold"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Remove Password</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid sm:grid-cols-3 gap-6">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Lock Scope</label>
+              <select
+                value={settings.portfolioLockScope || 'portfolio'}
+                onChange={(e) => setSettings({ ...settings, portfolioLockScope: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+              >
+                <option value="portfolio">Portfolio Projects Only</option>
+                <option value="site">Entire Public Website</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                {settings.portfolioPasswordConfigured === 'true' ? 'New Portfolio Password' : 'Set Portfolio Password'}
+              </label>
+              <div className="relative">
+                <input
+                  type={showPortfolioPassword ? 'text' : 'password'}
+                  value={portfolioPassword}
+                  onChange={(e) => setPortfolioPassword(e.target.value)}
+                  placeholder={settings.portfolioPasswordConfigured === 'true' ? 'Leave blank to keep current' : 'Enter visitor password'}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-4 pr-10 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPortfolioPassword(!showPortfolioPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                >
+                  {showPortfolioPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Confirm Portfolio Password</label>
+              <input
+                type={showPortfolioPassword ? 'text' : 'password'}
+                value={confirmPortfolioPassword}
+                onChange={(e) => setConfirmPortfolioPassword(e.target.value)}
+                placeholder="Re-enter portfolio password"
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
               />
             </div>

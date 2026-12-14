@@ -63,6 +63,7 @@ export interface Env {
   ASSETS: Fetcher;
   SESSION_SECRET?: string;
   ADMIN_PASSCODE?: string;
+  PORTFOLIO_PASSCODE?: string;
 }
 
 const SCHEMA_STATEMENTS = [
@@ -159,15 +160,54 @@ async function getSessionSecret(env: Env): Promise<string> {
   return persisted?.value || generated;
 }
 
-async function getPublicSettings(db: D1Database): Promise<Record<string, string>> {
+async function getRawSettings(db: D1Database): Promise<Record<string, string>> {
   const { results } = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>();
   const merged: Record<string, string> = { ...defaultSettings };
   for (const row of results || []) {
-    if (!row.key.startsWith('_')) {
-      merged[row.key] = row.value;
-    }
+    merged[row.key] = row.value;
   }
   return merged;
+}
+
+function sanitizeSettings(raw: Record<string, string>, env: Env): Record<string, string> {
+  const clean: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!key.startsWith('_')) {
+      clean[key] = value;
+    }
+  }
+  clean.portfolioPasswordConfigured =
+    Boolean(raw._portfolio_password_hash) || Boolean(env.PORTFOLIO_PASSCODE?.trim()) ? 'true' : 'false';
+  return clean;
+}
+
+async function getPublicSettings(db: D1Database, env: Env): Promise<Record<string, string>> {
+  const raw = await getRawSettings(db);
+  return sanitizeSettings(raw, env);
+}
+
+function getPortfolioPwdVer(raw: Record<string, string>, env: Env): string {
+  if (env.PORTFOLIO_PASSCODE?.trim()) return 'env';
+  return String(raw._portfolio_password_hash || '').slice(0, 16);
+}
+
+async function isPortfolioUnlocked(request: Request, raw: Record<string, string>, env: Env): Promise<boolean> {
+  if (raw.portfolioPasswordEnabled !== 'true') return true;
+  const headerToken = request.headers.get('X-Portfolio-Token')?.trim();
+  const authHeader = request.headers.get('Authorization') || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const token = headerToken || bearerToken;
+  if (!token) return false;
+
+  const secret = await getSessionSecret(env);
+  const payload = await verifyAdminToken(token, secret);
+  if (!payload) return false;
+  if (payload.scope === 'admin') return true;
+  if (payload.scope === 'portfolio') {
+    const expectedVer = getPortfolioPwdVer(raw, env);
+    return Boolean(expectedVer) && payload.pwdVer === expectedVer;
+  }
+  return false;
 }
 
 async function requireAdmin(request: Request, env: Env): Promise<{ sub: number; username: string } | Response> {
@@ -178,7 +218,7 @@ async function requireAdmin(request: Request, env: Env): Promise<{ sub: number; 
   const token = authHeader.slice(7).trim();
   const secret = await getSessionSecret(env);
   const payload = await verifyAdminToken(token, secret);
-  if (!payload) {
+  if (!payload || payload.scope === 'portfolio') {
     return jsonResponse({ success: false, error: 'Session expired or invalid. Please sign in again.' }, 401);
   }
   return { sub: payload.sub, username: payload.username };
@@ -277,18 +317,33 @@ export default {
 
         // --- Public Endpoints ---
         if (pathname === '/api/public/data' && method === 'GET') {
-          const [settings, projectsRes, videosRes, servicesRes, testimonialsRes, socialRes, skillsRes] = await Promise.all([
-            getPublicSettings(env.DB),
-            env.DB.prepare('SELECT * FROM projects WHERE published = 1 ORDER BY orderIndex ASC, id DESC').all(),
-            env.DB.prepare('SELECT * FROM videos WHERE published = 1 ORDER BY orderIndex ASC, id DESC').all(),
-            env.DB.prepare('SELECT * FROM services ORDER BY orderIndex ASC').all(),
-            env.DB.prepare('SELECT * FROM testimonials ORDER BY orderIndex ASC').all(),
+          const rawSettings = await getRawSettings(env.DB);
+          const settings = sanitizeSettings(rawSettings, env);
+          const unlocked = await isPortfolioUnlocked(request, rawSettings, env);
+          const lockSite = !unlocked && settings.portfolioLockScope === 'site';
+
+          const [projectsRes, videosRes, servicesRes, testimonialsRes, socialRes, skillsRes] = await Promise.all([
+            unlocked
+              ? env.DB.prepare('SELECT * FROM projects WHERE published = 1 ORDER BY orderIndex ASC, id DESC').all()
+              : Promise.resolve({ results: [] }),
+            !lockSite
+              ? env.DB.prepare('SELECT * FROM videos WHERE published = 1 ORDER BY orderIndex ASC, id DESC').all()
+              : Promise.resolve({ results: [] }),
+            !lockSite
+              ? env.DB.prepare('SELECT * FROM services ORDER BY orderIndex ASC').all()
+              : Promise.resolve({ results: [] }),
+            !lockSite
+              ? env.DB.prepare('SELECT * FROM testimonials ORDER BY orderIndex ASC').all()
+              : Promise.resolve({ results: [] }),
             env.DB.prepare('SELECT * FROM social_links WHERE enabled = 1').all(),
-            env.DB.prepare('SELECT * FROM skills ORDER BY orderIndex ASC').all(),
+            !lockSite
+              ? env.DB.prepare('SELECT * FROM skills ORDER BY orderIndex ASC').all()
+              : Promise.resolve({ results: [] }),
           ]);
 
           return jsonResponse({
             success: true,
+            portfolioUnlocked: unlocked,
             settings,
             projects: projectsRes.results || [],
             videos: videosRes.results || [],
@@ -297,6 +352,45 @@ export default {
             socialLinks: socialRes.results || [],
             skills: skillsRes.results || [],
           });
+        }
+
+        if (pathname === '/api/public/unlock-portfolio' && method === 'POST') {
+          const body = await readJsonBody(request);
+          const password = String(body.password || '');
+          if (!password) {
+            return jsonResponse({ success: false, error: 'Please enter the portfolio password.' }, 400);
+          }
+
+          const rawSettings = await getRawSettings(env.DB);
+          const envPasscode = env.PORTFOLIO_PASSCODE?.trim();
+          const storedHash = rawSettings._portfolio_password_hash;
+
+          if (!envPasscode && !storedHash) {
+            return jsonResponse({ success: false, error: 'Portfolio viewing password has not been set by the owner yet.' }, 400);
+          }
+
+          let valid = false;
+          if (envPasscode && constantTimeStringMatch(password, envPasscode)) {
+            valid = true;
+          } else if (storedHash) {
+            valid = await verifyPassword(password, storedHash);
+          }
+
+          if (!valid) {
+            return jsonResponse({ success: false, error: 'Incorrect password. Please try again.' }, 401);
+          }
+
+          const secret = await getSessionSecret(env);
+          const token = await signAdminToken(
+            {
+              sub: 0,
+              username: 'portfolio-viewer',
+              scope: 'portfolio',
+              pwdVer: getPortfolioPwdVer(rawSettings, env),
+            },
+            secret
+          );
+          return jsonResponse({ success: true, token });
         }
 
         if (pathname === '/api/enquiries' && method === 'POST') {
@@ -511,15 +605,35 @@ export default {
           }
 
           if (pathname === '/api/admin/settings' && method === 'GET') {
-            const settings = await getPublicSettings(env.DB);
+            const settings = await getPublicSettings(env.DB, env);
             return jsonResponse({ success: true, settings });
           }
 
           if (pathname === '/api/admin/settings' && method === 'PUT') {
             const body = await readJsonBody(request);
             const stmts: D1PreparedStatement[] = [];
+
+            if (body.clearPortfolioPassword === true) {
+              stmts.push(env.DB.prepare('DELETE FROM settings WHERE key = ?').bind('_portfolio_password_hash'));
+            } else if (typeof body.newPortfolioPassword === 'string' && body.newPortfolioPassword.length > 0) {
+              if (body.newPortfolioPassword.length < 4) {
+                return jsonResponse({ success: false, error: 'Portfolio password must be at least 4 characters.' }, 400);
+              }
+              const hash = await hashPassword(body.newPortfolioPassword);
+              stmts.push(
+                env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+                  .bind('_portfolio_password_hash', hash)
+              );
+            }
+
             for (const [key, val] of Object.entries(body)) {
-              if (!key.startsWith('_') && typeof val === 'string') {
+              if (
+                !key.startsWith('_') &&
+                key !== 'newPortfolioPassword' &&
+                key !== 'clearPortfolioPassword' &&
+                key !== 'portfolioPasswordConfigured' &&
+                typeof val === 'string'
+              ) {
                 stmts.push(
                   env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
                     .bind(key, val)
@@ -529,7 +643,8 @@ export default {
             if (stmts.length > 0) {
               await env.DB.batch(stmts);
             }
-            return jsonResponse({ success: true, message: 'Settings updated successfully.' });
+            const settings = await getPublicSettings(env.DB, env);
+            return jsonResponse({ success: true, message: 'Settings updated successfully.', settings });
           }
 
           // Projects CRUD

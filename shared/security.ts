@@ -109,6 +109,8 @@ export async function verifyPassword(password: string, storedHash: string): Prom
 export interface TokenPayload {
   sub: number;
   username: string;
+  scope?: 'admin' | 'portfolio';
+  pwdVer?: string;
   exp: number;
 }
 
@@ -124,6 +126,7 @@ async function importHmacKey(secret: string): Promise<CryptoKey> {
 
 export async function signAdminToken(payload: Omit<TokenPayload, 'exp'>, secret: string, ttlSeconds = 86400): Promise<string> {
   const fullPayload: TokenPayload = {
+    scope: 'admin',
     ...payload,
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
   };
