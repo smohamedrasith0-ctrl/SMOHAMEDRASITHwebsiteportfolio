@@ -91,7 +91,15 @@ export const Hero: React.FC<HeroProps> = ({ settings, whatsappNumber }) => {
                     <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
                     <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
                   </div>
-                  <span className="text-xs text-slate-400 font-mono">alexdev.pro/live-preview</span>
+                  <span className="text-xs text-slate-400 font-mono">
+                    {(() => {
+                      try {
+                        return settings.seoCanonicalUrl ? new URL(settings.seoCanonicalUrl).hostname : settings.logoText || 'portfolio';
+                      } catch {
+                        return settings.logoText || 'portfolio';
+                      }
+                    })()}
+                  </span>
                 </div>
 
                 <div className="space-y-4">

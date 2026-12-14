@@ -16,6 +16,7 @@ import { PortfolioLock } from './components/PortfolioLock';
 import { WebsiteSettings, Project, VideoItem, Service, Testimonial, SocialLink, Skill } from './types';
 import { clearAdminToken, getAdminToken, setAdminToken, setUnauthorizedHandler } from './utils/adminAuth';
 import { getPortfolioToken, setPortfolioToken } from './utils/portfolioAuth';
+import { applySeoMetadata } from './utils/seo';
 
 export default function App() {
   const [settings, setSettings] = useState<WebsiteSettings>({} as WebsiteSettings);
@@ -75,12 +76,7 @@ export default function App() {
         setTestimonials(data.testimonials || []);
         setSocialLinks(data.socialLinks || []);
         setSkills(data.skills || []);
-
-        if (data.settings.seoTitle) document.title = data.settings.seoTitle;
-        if (data.settings.seoDescription) {
-          const metaDesc = document.querySelector('meta[name="description"]');
-          if (metaDesc) metaDesc.setAttribute('content', data.settings.seoDescription);
-        }
+        applySeoMetadata(data.settings);
       }
     } catch (err) {
       console.error(err);

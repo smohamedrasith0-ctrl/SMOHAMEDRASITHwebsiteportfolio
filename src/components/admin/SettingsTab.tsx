@@ -396,11 +396,31 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ onProfileUpdated }) =>
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 space-y-6 shadow-xl">
           <div className="flex items-center space-x-3 border-b border-slate-800 pb-4">
             <Globe className="w-6 h-6 text-cyan-400" />
-            <h4 className="text-lg font-bold text-white">Website SEO Settings</h4>
+            <div>
+              <h4 className="text-lg font-bold text-white">Website SEO Settings</h4>
+              <p className="text-xs text-slate-400">Control how your portfolio appears in Google search results and social previews.</p>
+            </div>
+          </div>
+
+          {/* Live Google Search Snippet Preview */}
+          <div className="bg-slate-950 border border-slate-800 rounded-2xl p-5 space-y-1.5">
+            <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Google Search Preview</span>
+            <div className="text-xs text-emerald-400 truncate">
+              {settings.seoCanonicalUrl || 'https://smohamedrasithwebsiteportfolio.smohamedrasith0.workers.dev/'}
+            </div>
+            <div className="text-base sm:text-lg font-semibold text-blue-400 truncate">
+              {settings.seoTitle || 'Mohamed Rasith – Full-Stack & Custom Website Developer'}
+            </div>
+            <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+              {settings.seoDescription || 'Hire Mohamed Rasith, a freelance full-stack & custom website developer in Chennai serving all of India.'}
+            </p>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">SEO Meta Title</label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">SEO Meta Title</label>
+              <span className="text-[11px] text-slate-400">{(settings.seoTitle || '').length} / 60 chars</span>
+            </div>
             <input
               type="text"
               value={settings.seoTitle || ''}
@@ -410,13 +430,51 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ onProfileUpdated }) =>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">SEO Meta Description</label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">SEO Meta Description</label>
+              <span className="text-[11px] text-slate-400">{(settings.seoDescription || '').length} / 160 chars</span>
+            </div>
             <textarea
               rows={3}
               value={settings.seoDescription || ''}
               onChange={(e) => setSettings({ ...settings, seoDescription: e.target.value })}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500 resize-none"
             ></textarea>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Target SEO Keywords (comma-separated)</label>
+            <input
+              type="text"
+              value={settings.seoKeywords || ''}
+              onChange={(e) => setSettings({ ...settings, seoKeywords: e.target.value })}
+              placeholder="full stack developer, website developer, custom website developer"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+            />
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-6">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Canonical Website URL</label>
+              <input
+                type="url"
+                value={settings.seoCanonicalUrl || ''}
+                onChange={(e) => setSettings({ ...settings, seoCanonicalUrl: e.target.value })}
+                placeholder="https://yourdomain.com/"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Service Location / City</label>
+              <input
+                type="text"
+                value={settings.seoLocation || ''}
+                onChange={(e) => setSettings({ ...settings, seoLocation: e.target.value })}
+                placeholder="Chennai, India"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
           </div>
         </div>
 

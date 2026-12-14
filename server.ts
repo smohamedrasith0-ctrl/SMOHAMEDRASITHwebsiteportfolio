@@ -78,6 +78,18 @@ function readDb(): DatabaseSchema {
     const raw = fs.readFileSync(dbFile, 'utf-8');
     const parsed = JSON.parse(raw);
     parsed.settings = { ...defaultData.settings, ...(parsed.settings || {}) };
+    if (parsed.settings.seoTitle === 'Alex Morgan - Professional Website Developer & Portfolio') {
+      parsed.settings.seoTitle = defaultSettings.seoTitle;
+    }
+    if (parsed.settings.seoDescription === 'Hire expert full-stack website developer specializing in high-performance business websites, e-commerce stores, and custom web applications.') {
+      parsed.settings.seoDescription = defaultSettings.seoDescription;
+    }
+    if (parsed.settings.siteName === 'DevPort Pro') {
+      parsed.settings.siteName = defaultSettings.siteName;
+    }
+    if (parsed.settings.logoText === 'Alex.Dev') {
+      parsed.settings.logoText = defaultSettings.logoText;
+    }
     if (!Array.isArray(parsed.videos)) parsed.videos = [];
     if (!Array.isArray(parsed.projects)) parsed.projects = [];
     if (!Array.isArray(parsed.enquiries)) parsed.enquiries = [];
@@ -151,6 +163,35 @@ async function startServer() {
   app.use(express.urlencoded({ extended: true, limit: '60mb' }));
 
   app.use('/uploads', express.static(uploadsDir));
+
+  // --- SEO Crawl Endpoints ---
+  app.get('/robots.txt', (req, res) => {
+    const db = readDb();
+    const baseUrl = (db.settings.seoCanonicalUrl || `${req.protocol}://${req.get('host')}/`).replace(/\/+$/, '');
+    res.type('text/plain').send(
+      `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${baseUrl}/sitemap.xml\n`
+    );
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    const db = readDb();
+    let canonical = `${req.protocol}://${req.get('host')}/`;
+    if (db.settings.seoCanonicalUrl) {
+      try {
+        const parsed = new URL(db.settings.seoCanonicalUrl);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          canonical = parsed.toString();
+        }
+      } catch {
+        // fallback to request origin
+      }
+    }
+    const safeLoc = canonical.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const lastmod = new Date().toISOString().split('T')[0];
+    res.type('application/xml').send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${safeLoc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`
+    );
+  });
 
   // --- Public API Routes ---
   app.get('/api/public/data', async (req, res) => {

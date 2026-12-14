@@ -84,6 +84,9 @@ export interface WebsiteSettings {
   contactFormEmail: string;
   seoTitle: string;
   seoDescription: string;
+  seoKeywords: string;
+  seoCanonicalUrl: string;
+  seoLocation: string;
   faviconUrl: string;
   sectionServices: string;
   sectionPortfolio: string;

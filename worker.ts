@@ -166,6 +166,18 @@ async function getRawSettings(db: D1Database): Promise<Record<string, string>> {
   for (const row of results || []) {
     merged[row.key] = row.value;
   }
+  if (merged.seoTitle === 'Alex Morgan - Professional Website Developer & Portfolio') {
+    merged.seoTitle = defaultSettings.seoTitle;
+  }
+  if (merged.seoDescription === 'Hire expert full-stack website developer specializing in high-performance business websites, e-commerce stores, and custom web applications.') {
+    merged.seoDescription = defaultSettings.seoDescription;
+  }
+  if (merged.siteName === 'DevPort Pro') {
+    merged.siteName = defaultSettings.siteName;
+  }
+  if (merged.logoText === 'Alex.Dev') {
+    merged.logoText = defaultSettings.logoText;
+  }
   return merged;
 }
 
@@ -237,6 +249,50 @@ export default {
     const url = new URL(request.url);
     const pathname = url.pathname;
     const method = request.method.toUpperCase();
+
+    // SEO Crawl Endpoints
+    if (pathname === '/robots.txt' && (method === 'GET' || method === 'HEAD')) {
+      let baseUrl = url.origin;
+      if (env.DB) {
+        try {
+          await ensureDbInitialized(env.DB);
+          const raw = await getRawSettings(env.DB);
+          if (raw.seoCanonicalUrl) {
+            baseUrl = raw.seoCanonicalUrl.replace(/\/+$/, '');
+          }
+        } catch {
+          // fallback to request origin
+        }
+      }
+      return new Response(
+        `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${baseUrl}/sitemap.xml\n`,
+        { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } }
+      );
+    }
+
+    if (pathname === '/sitemap.xml' && (method === 'GET' || method === 'HEAD')) {
+      let canonical = `${url.origin}/`;
+      if (env.DB) {
+        try {
+          await ensureDbInitialized(env.DB);
+          const raw = await getRawSettings(env.DB);
+          if (raw.seoCanonicalUrl) {
+            const parsed = new URL(raw.seoCanonicalUrl);
+            if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+              canonical = parsed.toString();
+            }
+          }
+        } catch {
+          // fallback to request origin
+        }
+      }
+      const safeLoc = canonical.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const lastmod = new Date().toISOString().split('T')[0];
+      return new Response(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${safeLoc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`,
+        { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } }
+      );
+    }
 
     // Serve uploaded media from R2 or D1 fallback
     if (pathname.startsWith('/uploads/') && (method === 'GET' || method === 'HEAD')) {
